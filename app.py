@@ -111,11 +111,11 @@ with st.sidebar:
 
     # Device Selection
     device_options = ["auto", "cpu"]
-    if specs.has_cuda:
+    if getattr(specs, "has_cuda", False):
         device_options.insert(1, "cuda")
-    if specs.has_xpu:
+    if getattr(specs, "has_xpu", False):
         device_options.insert(1, "xpu")
-    if specs.has_mps:
+    if getattr(specs, "has_mps", False):
         device_options.insert(1, "mps")
 
     selected_device = st.selectbox(
@@ -133,11 +133,11 @@ with st.sidebar:
     st.write(f"**CPU Cores:** {specs.cpu_count_physical} Physical / {specs.cpu_count_logical} Logical")
     st.write(f"**RAM:** {specs.ram_available_gb} GB Free / {specs.ram_total_gb} GB Total")
 
-    if specs.has_cuda:
+    if getattr(specs, "has_cuda", False):
         st.success(f"**NVIDIA GPU:** {specs.cuda_device_name} ({specs.cuda_vram_gb} GB VRAM)")
-    elif specs.has_xpu:
+    elif getattr(specs, "has_xpu", False):
         st.success(f"**Intel XPU:** {specs.xpu_device_name or 'Active'}")
-    elif specs.has_mps:
+    elif getattr(specs, "has_mps", False):
         st.success(f"**Apple Silicon:** MPS / Unified Memory (Auto Fallback)")
     else:
         st.info("CPU Multi-Threading Active")
@@ -421,11 +421,11 @@ with tab_doctor:
         st.write(f"• **Architecture:** {specs.machine_arch}")
         st.write(f"• **CPU Cores:** {specs.cpu_count_physical} Physical ({specs.cpu_count_logical} Logical)")
         st.write(f"• **System RAM:** {specs.ram_total_gb} GB total ({specs.ram_available_gb} GB available)")
-        st.write(f"• **CUDA GPU:** {specs.cuda_device_name or 'Not Available'}")
-        if specs.has_cuda:
+        st.write(f"• **CUDA GPU:** {getattr(specs, 'cuda_device_name', None) or 'Not Available'}")
+        if getattr(specs, "has_cuda", False):
             st.write(f"• **CUDA VRAM:** {specs.cuda_vram_gb} GB")
-        st.write(f"• **Intel XPU:** {specs.xpu_device_name or ('Active' if specs.has_xpu else 'Not Available')}")
-        st.write(f"• **Apple Silicon MPS:** {'Enabled (Unified Memory)' if specs.has_mps else 'No'}")
+        st.write(f"• **Intel XPU:** {getattr(specs, 'xpu_device_name', None) or ('Active' if getattr(specs, 'has_xpu', False) else 'Not Available')}")
+        st.write(f"• **Apple Silicon MPS:** {'Enabled (Unified Memory)' if getattr(specs, 'has_mps', False) else 'No'}")
         st.write(f"• **Recommended Device:** `{specs.recommended_device.upper()}`")
         st.write(f"• **Recommended Precision:** `{specs.recommended_dtype}`")
 

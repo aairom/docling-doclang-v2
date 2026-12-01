@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IBM Granite Docling V2 Studio — User & Technical Guide</title>
+  <style>
+    :root {
+      --cds-interactive-01: #0f62fe;
+      --cds-interactive-02: #393939;
+      --cds-interactive-hover: #0353e9;
+      --cds-ui-background: #ffffff;
+      --cds-ui-01: #f4f4f4;
+      --cds-ui-02: #ffffff;
+      --cds-ui-03: #e0e0e0;
+      --cds-text-01: #161616;
+      --cds-text-02: #525252;
+      --cds-text-03: #8d8d8d;
+      --cds-support-01: #da1e28;
+      --cds-support-02: #198038;
+      --cds-support-03: #f1c21b;
+      --cds-support-04: #0043ce;
+      --cds-code-bg: #262626;
+      --cds-code-text: #f4f4f4;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--cds-text-01);
+      background-color: var(--cds-ui-01);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Layout structure */
+    .app-container {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: 280px;
+      background-color: #161616;
+      color: #ffffff;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      flex-shrink: 0;
+      padding: 2rem 1.25rem;
+      border-right: 1px solid #393939;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #393939;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--cds-interactive-01);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .brand-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-menu {
+      list-style: none;
+    }
+
+    .sidebar-menu li {
+      margin-bottom: 0.35rem;
+    }
+
+    .sidebar-menu a {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #c6c6c6;
+      text-decoration: none;
+      padding: 0.5rem 0.75rem;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .sidebar-menu a:hover {
+      background-color: #262626;
+      color: #ffffff;
+    }
+
+    .sidebar-menu a.active {
+      background-color: var(--cds-interactive-01);
+      color: #ffffff;
+    }
+
+    /* Main Content Area */
+    .main-content {
+      flex: 1;
+      padding: 3rem 4rem;
+      max-width: 1100px;
+      background-color: var(--cds-ui-background);
+      box-shadow: 0 0 16px rgba(0, 0, 0, 0.05);
+    }
+
+    header.doc-header {
+      margin-bottom: 3rem;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--cds-ui-03);
+    }
+
+    .header-badge {
+      display: inline-block;
+      background-color: #edf5ff;
+      color: var(--cds-interactive-01);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 1rem;
+    }
+
+    h1.doc-title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #161616;
+      margin-bottom: 0.75rem;
+    }
+
+    p.doc-lead {
+      font-size: 1.2rem;
+      color: var(--cds-text-02);
+      line-height: 1.5;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 3.5rem;
+      scroll-margin-top: 2rem;
+    }
+
+    h2 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--cds-text-01);
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 2px solid var(--cds-ui-01);
+      padding-bottom: 0.5rem;
+    }
+
+    h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--cds-text-01);
+      margin: 1.5rem 0 0.75rem 0;
+    }
+
+    p {
+      margin-bottom: 1rem;
+      color: var(--cds-text-01);
+    }
+
+    /* Grid & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.5rem;
+      margin: 1.5rem 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+      margin: 1.5rem 0;
+    }
+
+    .card {
+      background-color: var(--cds-ui-01);
+      border: 1px solid var(--cds-ui-03);
+      border-radius: 8px;
+      padding: 1.5rem;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .card:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--cds-interactive-01);
+    }
+
+    /* Pills & Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .badge-success {
+      background-color: #defbe6;
+      color: var(--cds-support-02);
+    }
+
+    .badge-info {
+      background-color: #edf5ff;
+      color: var(--cds-interactive-01);
+    }
+
+    .badge-warning {
+      background-color: #fef0cd;
+      color: #8a6100;
+    }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      margin: 1.5rem 0;
+      border: 1px solid var(--cds-ui-03);
+      border-radius: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    thead {
+      background-color: #e0e0e0;
+      color: #161616;
+    }
+
+    th, td {
+      padding: 0.85rem 1.15rem;
+      border-bottom: 1px solid var(--cds-ui-03);
+    }
+
+    tbody tr:hover {
+      background-color: #f8f8f8;
+    }
+
+    /* Code blocks */
+    pre, code {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+    }
+
+    code:not(pre code) {
+      background-color: var(--cds-ui-01);
+      color: #da1e28;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--cds-ui-03);
+    }
+
+    pre {
+      background-color: var(--cds-code-bg);
+      color: var(--cds-code-text);
+      padding: 1.25rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1rem 0 1.5rem 0;
+      line-height: 1.45;
+    }
+
+    /* Callouts / Notices */
+    .callout {
+      border-left: 4px solid var(--cds-interactive-01);
+      background-color: #edf5ff;
+      padding: 1rem 1.25rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.5rem 0;
+    }
+
+    .callout-title {
+      font-weight: 600;
+      color: var(--cds-interactive-01);
+      margin-bottom: 0.25rem;
+    }
+
+    .callout-warning {
+      border-left-color: var(--cds-support-03);
+      background-color: #fef9e7;
+    }
+
+    .callout-warning .callout-title {
+      color: #8a6100;
+    }
+
+    /* Steps list */
+    .steps {
+      list-style: none;
+      counter-reset: step-counter;
+      margin: 1.5rem 0;
+    }
+
+    .steps li {
+      counter-increment: step-counter;
+      position: relative;
+      padding-left: 3rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .steps li::before {
+      content: counter(step-counter);
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 2rem;
+      height: 2rem;
+      background-color: var(--cds-interactive-01);
+      color: #ffffff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    /* Footer */
+    footer.doc-footer {
+      margin-top: 4rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--cds-ui-03);
+      color: var(--cds-text-03);
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .app-container {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+        padding: 1rem 1.5rem;
+      }
+      .main-content {
+        padding: 2rem 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- Sidebar Navigation -->
+  <nav class="sidebar" aria-label="Table of Contents">
+    <div class="sidebar-brand">
+      <div class="brand-icon">D</div>
+      <div class="brand-title">Docling Granite V2</div>
+    </div>
+    <ul class="sidebar-menu">
+      <li><a href="#overview">1. Overview</a></li>
+      <li><a href="#models">2. Granite Docling Models</a></li>
+      <li><a href="#features">3. Core Features</a></li>
+      <li><a href="#workflows">4. Common Workflows</a></li>
+      <li><a href="#formats">5. Formats &amp; I/O</a></li>
+      <li><a href="#hardware">6. Hardware &amp; Devices</a></li>
+      <li><a href="#cli">7. CLI Reference</a></li>
+      <li><a href="#troubleshooting">8. Troubleshooting</a></li>
+    </ul>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="doc-header">
+      <span class="header-badge">User &amp; Technical Manual</span>
+      <h1 class="doc-title">IBM Granite Docling V2 Studio</h1>
+      <p class="doc_lead">Production-ready document intelligence and structured Markdown conversion powered by IBM Granite Vision-Language Models.</p>
+    </header>
+
+    <!-- 1. Overview -->
+    <section id="overview">
+      <h2>1. Overview</h2>
+      <p>
+        <strong>IBM Granite Docling V2 Studio</strong> is a standalone, local-first Python application engineered to transform unstructured documents (complex multi-page PDFs, scanned contracts, forms, diagrams, photos, and presentations) into semantically rich, clean Markdown and structured DocTags data.
+      </p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Single-Step VLM Parsing</div>
+          <p>Replaces brittle, multi-stage pipelines (OCR + bounding box detection + table heuristic stitching) with an end-to-end Vision-Language Model reading the entire page in a single pass.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Full Layout &amp; Reading Order</div>
+          <p>Accurately parses hierarchical headings, multi-column articles, merged and header table cells, LaTeX math equations, code blocks, and figure captions into standard Markdown.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Models -->
+    <section id="models">
+      <h2>2. Supported Granite Docling Models</h2>
+      <p>The application supports selectable models from the IBM Granite Docling family on Hugging Face:</p>
+      
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Model Name</th>
+              <th>Hugging Face ID</th>
+              <th>Parameters</th>
+              <th>Est. RAM</th>
+              <th>Primary Strength</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Granite Docling V2 (500M)</strong></td>
+              <td><code>ibm-granite/granite-docling-v2-500m</code></td>
+              <td>0.54B</td>
+              <td>~1.8 GB</td>
+              <td><span class="badge badge-success">High Speed (18.5 p/s)</span> Density router for high-throughput batch parsing</td>
+            </tr>
+            <tr>
+              <td><strong>Granite Docling V2 (2B)</strong></td>
+              <td><code>ibm-granite/granite-docling-v2-2b</code></td>
+              <td>2.5B</td>
+              <td>~5.5 GB</td>
+              <td><span class="badge badge-info">Max Accuracy (96.5%)</span> Intricate multi-nested tables, equations &amp; code</td>
+            </tr>
+            <tr>
+              <td><strong>Granite Docling V1 (258M)</strong></td>
+              <td><code>ibm-granite/granite-docling-258m</code></td>
+              <td>258M</td>
+              <td>~1.0 GB</td>
+              <td><span class="badge badge-warning">Ultra Lightweight</span> Edge devices and low-spec laptops</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Features -->
+    <section id="features">
+      <h2>3. Core Features</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">📄 Single Document Studio</div>
+          <p>Drag-and-drop document upload with real-time conversion progress, rendered Markdown preview, raw syntax inspector, and instant <code>.md</code> export.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">⚖️ Side-by-Side Model Diffing</div>
+          <p>Run both the 500M and 2B models on the exact same input file to compare formatting nuances, execution time, and memory overhead with an integrated textual diff viewer.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">📦 Batch Processing Queue</div>
+          <p>Convert multiple uploaded documents simultaneously or scan the local <code>input/</code> directory with automated memory cleanup between files.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">🩺 Hardware &amp; Model Doctor</div>
+          <p>Pre-checks CPU, RAM, CUDA, XPU, and Apple Silicon MPS capabilities to validate memory suitability before initiating model inference.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Workflows -->
+    <section id="workflows">
+      <h2>4. Step-by-Step Workflows</h2>
+      
+      <h3>Workflow A: Web Application Launch &amp; Document Conversion</h3>
+      <ol class="steps">
+        <li>
+          <strong>Launch the Application Server:</strong>
+          <pre><code>bash scripts/start.sh</code></pre>
+          Open your browser at <a href="http://localhost:8501" target="_blank"><code>http://localhost:8501</code></a>.
+        </li>
+        <li>
+          <strong>Select Model &amp; Compute Device:</strong>
+          In the sidebar, choose your preferred model (e.g. <code>500M</code> for speed or <code>2B</code> for fidelity) and set device to <code>Auto</code>.
+        </li>
+        <li>
+          <strong>Upload Document:</strong>
+          In the <strong>Single Document</strong> tab, drop your PDF or image file and click <strong>Process Document</strong>.
+        </li>
+        <li>
+          <strong>Inspect &amp; Download:</strong>
+          Review the rendered Markdown and click <strong>Download Markdown (.md)</strong>. Converted outputs are also saved locally into <code>output/YYYYmmdd_HHMMSS_filename/</code>.
+        </li>
+      </ol>
+
+      <h3>Workflow B: Stopping the Server</h3>
+      <pre><code>bash scripts/stop.sh</code></pre>
+    </section>
+
+    <!-- 5. Formats & I/O -->
+    <section id="formats">
+      <h2>5. Supported Formats &amp; I/O Specifications</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Supported Input Formats</div>
+          <p><code>.pdf</code>, <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.tiff</code>, <code>.tif</code>, <code>.bmp</code>, <code>.docx</code>, <code>.pptx</code>, <code>.html</code></p>
+        </div>
+        <div class="card">
+          <div class="card-title">Output Artifacts</div>
+          <p>Saved under <code>output/YYYYmmdd_HHMMSS_&lt;name&gt;/</code>:</p>
+          <ul style="padding-left: 1.25rem;">
+            <li><code>&lt;name&gt;.md</code> — Full structured Markdown</li>
+            <li><code>&lt;name&gt;.doctags</code> — Intermediate DocTags representation</li>
+            <li><code>metadata.json</code> — Hardware telemetry &amp; latency stats</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Hardware & Devices -->
+    <section id="hardware">
+      <h2>6. Hardware Acceleration &amp; Device Priority</h2>
+      <p>The application resolves hardware in the following precedence order with automatic fallback:</p>
+      
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Accelerator</th>
+              <th>Platform</th>
+              <th>Status &amp; Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>NVIDIA CUDA</strong></td>
+              <td>Linux / Windows</td>
+              <td><span class="badge badge-success">Fastest</span> Full GPU acceleration with bfloat16/float16 precision.</td>
+            </tr>
+            <tr>
+              <td><strong>Intel XPU</strong></td>
+              <td>Intel Arc / Data Center</td>
+              <td><span class="badge badge-success">Supported</span> Native XPU inference with memory tracking.</td>
+            </tr>
+            <tr>
+              <td><strong>Apple Silicon (MPS)</strong></td>
+              <td>macOS (M1/M2/M3/M4)</td>
+              <td><span class="badge badge-info">Auto Fallback</span> Uses MLX where available; automatically downgrades to multi-threaded CPU when running Transformers VLMs.</td>
+            </tr>
+            <tr>
+              <td><strong>CPU Multi-Threading</strong></td>
+              <td>Universal</td>
+              <td><span class="badge badge-info">Universal</span> Robust, reliable execution using all available physical CPU cores.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. CLI Reference -->
+    <section id="cli">
+      <h2>7. CLI Reference</h2>
+      <p>The standalone CLI allows scripting, automated batches, and hardware checks directly from your terminal:</p>
+      
+      <pre><code># 1. Run Hardware Doctor
+python cli.py doctor
+
+# 2. Convert a single document
+python cli.py convert input/report.pdf --model 500m --device auto
+
+# 3. Side-by-side comparison between 500M and 2B
+python cli.py compare input/chart.png
+
+# 4. Batch convert all files in folder
+python cli.py batch input/ --output-dir output/</code></pre>
+    </section>
+
+    <!-- 8. Troubleshooting -->
+    <section id="troubleshooting">
+      <h2>8. Troubleshooting &amp; FAQ</h2>
+      
+      <div class="callout">
+        <div class="callout-title">Q: Why does the app switch from MPS to CPU on Apple Silicon?</div>
+        <p>Hugging Face Transformers vision-language models for Granite Docling do not yet support the PyTorch MPS device. The application automatically and transparently downgrades to CPU to avoid runtime crashes, matching the official Hugging Face Spaces playground behavior.</p>
+      </div>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">Q: How do I resolve Out of Memory (OOM) errors?</div>
+        <p>If your computer has less than 8 GB of RAM, select <code>ibm-granite/granite-docling-v2-500m</code> in the sidebar or pass <code>--model 500m</code> in the CLI. The 500M model requires only ~1.8 GB RAM.</p>
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">Q: Why is the first conversion slower?</div>
+        <p>On initial execution, Hugging Face downloads and caches model weights locally under <code>~/.cache/huggingface/</code>. All subsequent conversions run instantly from local cache.</p>
+      </div>
+    </section>
+
+    <footer class="doc-footer">
+      <div>IBM Granite Docling V2 Studio • Built with Docling &amp; IBM Granite</div>
+      <div>Apache-2.0 License</div>
+    </footer>
+  </main>
+</div>
+
+</body>
+</html>

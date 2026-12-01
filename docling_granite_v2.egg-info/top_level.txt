@@ -1,5 +1,7 @@
 app
 cli
 converter
+doclang_validator
 models
 system_info
+test_framework

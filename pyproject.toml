@@ -35,4 +35,4 @@ dev = [
 docling-granite = "cli:main"
 
 [tool.setuptools]
-py-modules = ["app", "cli", "converter", "models", "system_info"]
+py-modules = ["app", "cli", "converter", "models", "system_info", "test_framework", "doclang_validator"]
