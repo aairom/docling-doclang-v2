@@ -1,6 +1,6 @@
 # IBM Granite Docling V2 Studio
 
-Production-ready Document Processing and Conversion using **Docling** and **IBM Granite Docling Vision-Language Models** (`granite-docling-v2-500m` and `granite-docling-v2-2b`).
+Production-ready Document Processing and Conversion using **Docling** and **IBM Granite Docling Vision-Language Models** (`granite-docling-v2-500m`, `granite-docling-v2-2b`, and `granite-docling-258m`).
 
 ---
 
@@ -8,27 +8,39 @@ Production-ready Document Processing and Conversion using **Docling** and **IBM 
 
 ```mermaid
 graph TD
-    A[Input Document: PDF, PNG, JPG, WebP, TIFF] --> B[Hardware Diagnostics Engine]
-    B --> C{Device Detection}
-    C -->|Apple Silicon| D1[MPS Acceleration / Unified RAM]
-    C -->|NVIDIA GPU| D2[CUDA Acceleration / VRAM]
-    C -->|Standard PC| D3[CPU Multi-Threading]
+    In[Input Document: PDF, PNG, JPG, WebP, TIFF, DOCX, PPTX] --> Opts[Options & Parameter Configurator]
     
-    D1 & D2 & D3 --> E[Docling VlmPipeline Engine]
+    subgraph Options Layer
+        Opts --> O1[Scale / DPI Multiplier]
+        Opts --> O2[Table & Formula Toggles]
+        Opts --> O3[Page Range & Limits]
+        Opts --> O4[Target Export Formats: MD, HTML, DCLX, JSON]
+    end
     
-    E --> F1[IBM Granite Docling V2 500M]
-    E --> F2[IBM Granite Docling V2 2B]
+    Opts --> Sys[Hardware Diagnostics Engine]
+    Sys --> Dev{Device Selection & Fallback}
+    Dev -->|CUDA/XPU| Acc[GPU / Accelerator Engine]
+    Dev -->|Apple Silicon / CPU| Fallback[MPS Safe Fallback -> Multi-Core CPU]
     
-    F1 & F2 --> G[Output Exporter & Timestamped Storage]
-    G --> H1[Structured Markdown .md]
-    G --> H2[DocTags / Metadata JSON]
-    G --> H3[Resource Telemetry]
+    Acc & Fallback --> Engine[Docling VlmPipeline Engine]
+    Engine --> M500[IBM Granite Docling V2 500M]
+    Engine --> M2B[IBM Granite Docling V2 2B]
+    Engine --> M258[IBM Granite Docling 258M]
     
-    H1 & H2 & H3 --> I[Streamlit Web App & CLI]
-    I --> J1[Single Document Processing]
-    I --> J2[Side-by-Side Model Comparison & Diff]
-    I --> J3[Batch Processing Queue]
-    I --> J4[Hardware Doctor & Diagnostics]
+    M500 & M2B & M258 --> Val[DocLang XML & Bounding Box Validator]
+    Val --> Export[Multi-Format Exporter]
+    
+    Export --> MD[Structured Markdown .md]
+    Export --> HTML[Styled Document HTML .html]
+    Export --> DCLX[DocLang / DocTags Tokens .dclx]
+    Export --> Meta[Metadata & Telemetry .json]
+    
+    Export --> UI[Streamlit Web Studio & CLI]
+    UI --> Tab1[Single Document Conversion & Download Dropdown]
+    UI --> Tab2[Side-by-Side Model Comparison & Diff]
+    UI --> Tab3[Batch Document Queue]
+    UI --> Tab4[Hardware Doctor & Diagnostics]
+    UI --> Tab5[Complete Options Reference Manual]
 ```
 
 ---
@@ -37,33 +49,45 @@ graph TD
 
 ```mermaid
 flowchart LR
-    Start([User Upload]) --> Detect[Detect System Specs & RAM]
-    Detect --> ModelChoice[Select Model: 500M vs 2B]
-    ModelChoice --> Convert[Docling VlmPipeline Inference]
-    Convert --> Metrics[Collect Latency & Memory Telemetry]
-    Metrics --> Save[Save to output/YYYYmmdd_HHMMSS_name/]
-    Save --> View[Render Markdown / Diff / Download]
+    Start([User Upload / Input]) --> Config[Configure Scale, Device, Tables & Exports]
+    Config --> Validate[Options Validation & Compatibility Gate]
+    Validate --> Convert[Docling VlmPipeline with Granite VLM]
+    Convert --> DocLangCheck[DocLang XML & Bounding Box Validator]
+    DocLangCheck --> Save[Save .md, .html, .dclx, .json to output/YYYYmmdd_HHMMSS_name/]
+    Save --> View[Render Previews & Multi-Format Downloads]
 ```
 
 ---
 
 ## Key Features
 
-1. **Dual IBM Granite Docling Models**: Native integration with both `ibm-granite/granite-docling-v2-500m` (ultra-fast, 18.5 pages/s) and `ibm-granite/granite-docling-v2-2b` (maximum accuracy for nested tables, code, and formulas).
-2. **Interactive Streamlit Web UI**:
-   - Single document conversion with rich Markdown rendering and raw DocTags inspection.
-   - Side-by-side comparison tab with visual diffing and execution metrics.
-   - Batch conversion queue for processing multiple files or scanning the `input/` directory.
-   - System Doctor tab verifying hardware compatibility before running inference.
-3. **Comprehensive CLI**: Terminal utility supporting `doctor`, `convert`, `compare`, and `batch` subcommands.
-4. **Hardware-Aware Memory Optimization**: Automatic detection and support for Apple Silicon MPS, NVIDIA CUDA, and CPU multi-threading with memory cleanup between batches.
-5. **Timestamped Structured Storage**: Saves results to `output/YYYYmmdd_HHMMSS_<filename>/` with complete Markdown, raw DocTags, and telemetry JSON.
+1. **Dual & Tri-Model IBM Granite Integration**:
+   - `ibm-granite/granite-docling-v2-500m`: Ultra-fast compact VLM capable of up to 18.5 pages/s with dynamic density patch routing.
+   - `ibm-granite/granite-docling-v2-2b`: Flagship accuracy model for intricate documents, nested tables, formulas, and code.
+   - `ibm-granite/granite-docling-258m`: Lightweight OCR and layout tagger for resource-constrained systems.
+2. **Multi-Format Downloads**:
+   - **Markdown (`.md`)**: Clean, formatted Markdown with tables, lists, and LaTeX equations.
+   - **HTML (`.html`)**: Complete standalone styled HTML for web embedding.
+   - **DCLX / DocTags (`.dclx`)**: Raw DocLang XML token stream with bounding box CDATA coordinates.
+   - **JSON (`.json`)**: Telemetry stats, processing duration, memory usage, and DocLang validation results.
+3. **Comprehensive Options & Parameters**:
+   - Configurable render resolution scale (`--scale` 1.0x to 3.5x).
+   - Page range slicing (`--page-range 1-3,5`) and max page limits (`--max-pages`).
+   - Granular toggles for table structure hierarchy (`--tables`), LaTeX math formulas (`--formulas`), and density routing (`--density-router`).
+4. **Hardware-Aware Memory & Device Fallback**:
+   - Probes CPU, RAM, NVIDIA CUDA, Intel XPU, and Apple Silicon MPS unified memory.
+   - Automatic fallback from MPS to CPU when Hugging Face Transformers VLM lacks MPS kernels.
+5. **Interactive Web Studio & CLI**:
+   - Streamlit Web UI with Single Conversion, Model Comparison (500M vs 2B), Batch Processing, System Doctor, and Options Reference Guide.
+   - Click CLI with `doctor`, `options`, `convert`, `compare`, and `batch` subcommands.
 
 ---
 
 ## Quick Links
 
 - [Quickstart Guide](Docs/Quickstart.md)
+- [Options & Parameters Reference Guide](Docs/OptionsGuide.md)
+- [Standalone HTML Options Manual](Docs/OptionsReference.html)
 - [Architecture Details](Docs/Architecture.md)
 
 ---

@@ -537,6 +537,11 @@ class TestingRuleEngine:
         )
 
 
+def run_all_rules() -> TestSuiteReport:
+    """Convenience helper to run all 10 registered testing rules and return the report."""
+    engine = TestingRuleEngine()
+    return engine.run_all_tests()
+
 # =====================================================================
 # Fixture Generators & Validators
 # =====================================================================
@@ -642,7 +647,7 @@ def _validate_rule_003_format_ingestion(ctx: RuleValidationContext, rule: TestRu
     with patch.object(
         processor,
         "_execute_docling_conversion",
-        return_value=(mock_md, None, 1, {"title": "test"}, "cpu"),
+        return_value=(mock_md, "<p>html</p>", "<doctags/>", 1, {"title": "test"}, "cpu"),
     ):
         for fmt in formats_tested:
             file_path = ctx.sample_files[fmt]
@@ -695,14 +700,14 @@ def _validate_rule_005_device_fallback(ctx: RuleValidationContext, rule: TestRul
 
     call_history = []
 
-    def mock_converter(src, model_spec, dev, dtype, progress_cb):
+    def mock_converter(src, model_spec, dev, dtype, opts, progress_cb):
         call_history.append(dev)
         if dev == "mps":
             from docling.exceptions import AcceleratorDeviceNotAvailableError
             raise AcceleratorDeviceNotAvailableError(
                 "MPS is not supported by this model. Supported devices: ['cpu', 'cuda', 'xpu']"
             )
-        return "# Fallback Success\n\nCPU execution.", None, 1, {"device": "cpu"}, "cpu"
+        return "# Fallback Success\n\nCPU execution.", "<p>Fallback</p>", None, 1, {"device": "cpu"}, "cpu"
 
     with patch.object(processor, "_execute_docling_conversion", side_effect=mock_converter):
         res = processor.convert_document(
@@ -740,8 +745,8 @@ def _validate_rule_006_model_comparison(ctx: RuleValidationContext, rule: TestRu
         processor,
         "_execute_docling_conversion",
         side_effect=[
-            (mock_500m, None, 1, {"model": "500m"}, "cpu"),
-            (mock_2b, None, 1, {"model": "2b"}, "cpu"),
+            (mock_500m, "<p>500m</p>", None, 1, {"model": "500m"}, "cpu"),
+            (mock_2b, "<p>2b</p>", None, 1, {"model": "2b"}, "cpu"),
         ],
     ):
         res_a, res_b = processor.compare_models(
@@ -780,7 +785,7 @@ def _validate_rule_007_output_compliance(ctx: RuleValidationContext, rule: TestR
     with patch.object(
         processor,
         "_execute_docling_conversion",
-        return_value=(mock_md, mock_doctags, 1, {"title": "compliance"}, "cpu"),
+        return_value=(mock_md, "<p>Compliant</p>", mock_doctags, 1, {"title": "compliance"}, "cpu"),
     ):
         res = processor.convert_document(
             ctx.sample_files["png"],
@@ -825,7 +830,7 @@ def _validate_rule_008_batch_processing(ctx: RuleValidationContext, rule: TestRu
     with patch.object(
         processor,
         "_execute_docling_conversion",
-        return_value=(mock_md, None, 1, {"batch": True}, "cpu"),
+        return_value=(mock_md, "<p>Batch</p>", None, 1, {"batch": True}, "cpu"),
     ):
         results = processor.batch_convert(files, model_id=DEFAULT_MODEL_ID, device="cpu")
 

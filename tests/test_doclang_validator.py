@@ -79,3 +79,9 @@ def test_doclang_regex_fallback():
     assert len(res.picture_elements) >= 1
     assert len(res.text_elements) >= 1
     assert "FALLBACK TEXT" in res.detected_texts
+
+def test_doclang_instance_validate_method():
+    validator = DocLangValidator()
+    res = validator.validate("<document><text><location value='0'/><location value='0'/><location value='10'/><location value='10'/>Hello</text></document>")
+    assert res.total_elements >= 1
+    assert "Hello" in res.detected_texts

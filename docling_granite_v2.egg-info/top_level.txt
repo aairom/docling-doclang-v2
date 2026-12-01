@@ -3,5 +3,6 @@ cli
 converter
 doclang_validator
 models
+options_config
 system_info
 test_framework

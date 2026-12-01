@@ -1,15 +1,18 @@
 """Streamlit Web Application for Docling with IBM Granite Models.
 
 Features:
-- Single document conversion with rich Markdown rendering & DocTags inspection
+- Single document conversion with rich Markdown rendering, HTML, and DocTags/DCLX inspection
 - Side-by-side Granite Docling V2 (500M vs 2B) model comparison and diff
 - Batch document processing queue
 - Live system hardware metrics and compatibility doctor
+- Advanced options & parameter configuration panel
+- Live validation & test runner dashboard
 """
 
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -19,7 +22,14 @@ import streamlit as st
 
 from converter import SUPPORTED_EXTENSIONS, ConversionResult, DocumentProcessor
 from models import DEFAULT_MODEL_ID, MODEL_REGISTRY, get_available_models, get_model_spec
+from options_config import (
+    OPTIONS_REGISTRY,
+    ProcessingOptions,
+    generate_options_reference_html,
+    validate_processing_options,
+)
 from system_info import assess_model_compatibility, get_system_specs
+from test_framework import run_all_rules
 
 # Page configuration
 st.set_page_config(
@@ -76,6 +86,13 @@ st.markdown(
         font-weight: 600;
         font-size: 0.85rem;
     }
+    .download-dropdown {
+        background-color: #e36209;
+        color: white;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-weight: bold;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -90,10 +107,9 @@ def get_hardware_specs():
 specs = get_hardware_specs()
 
 # ---------------------------------------------------------
-# Sidebar Configuration
+# Sidebar Configuration & Advanced Options
 # ---------------------------------------------------------
 with st.sidebar:
-    st.image("https://raw.githubusercontent.com/DS4SD/docling/main/docs/assets/docling_logo.png", width=180) if False else None
     st.title("⚙️ Engine Settings")
 
     available_models = get_available_models()
@@ -125,6 +141,49 @@ with st.sidebar:
         help="Auto will choose the fastest available accelerator or automatically fall back to CPU if unsupported by model.",
     )
 
+    # Precision
+    selected_dtype = st.selectbox(
+        "Tensor Precision",
+        options=["auto", "float32", "float16", "bfloat16"],
+        index=0,
+        help="float16/bfloat16 saves ~50% VRAM/RAM on compatible accelerators.",
+    )
+
+    st.divider()
+
+    # Advanced Tuning Expander
+    with st.expander("🛠️ Advanced Options & Parameters", expanded=False):
+        opt_scale = st.slider(
+            "Render Resolution Scale",
+            min_value=1.0,
+            max_value=3.5,
+            value=2.0,
+            step=0.5,
+            help="Higher scale improves OCR of small text, superscripts, and footnotes.",
+        )
+        opt_threads = st.number_input(
+            "CPU Worker Threads",
+            min_value=1,
+            max_value=32,
+            value=min(4, specs.cpu_count_logical),
+            step=1,
+        )
+        opt_tables = st.checkbox("Extract Table Structure", value=True, help="Parse rows, cols, and cells")
+        opt_formulas = st.checkbox("Extract Math Formulas (LaTeX)", value=True, help="Convert formulas to LaTeX")
+        opt_density = st.checkbox("Density Patch Router", value=True, help="Granite dynamic token router for dense layouts")
+        opt_val_doclang = st.checkbox("Validate DocLang XML", value=True, help="Run XML syntax & coordinate checks")
+        opt_strict_xml = st.checkbox("Strict XML Enforcement", value=False, help="Fail conversion on XML errors")
+        opt_clean_mem = st.checkbox("Aggressive Memory Reclaim", value=True, help="Clear GPU/MPS caches after each page")
+
+        opt_page_range = st.text_input("Page Range (Optional)", value="", placeholder="e.g. 1-3,5,8-10")
+        opt_max_pages = st.number_input("Max Pages Limit", min_value=0, max_value=500, value=0, help="0 for all pages")
+
+        opt_exports = st.multiselect(
+            "Output Formats to Generate",
+            options=["md", "html", "dclx", "json"],
+            default=["md", "html", "dclx", "json"],
+        )
+
     st.divider()
 
     # Hardware Quick Status
@@ -154,6 +213,24 @@ with st.sidebar:
     st.caption(assessment.message)
 
 
+# Build Active ProcessingOptions
+active_app_options = ProcessingOptions(
+    model_id=selected_model_id,
+    device=selected_device,
+    torch_dtype=selected_dtype,
+    scale=opt_scale,
+    num_threads=int(opt_threads),
+    do_table_structure=opt_tables,
+    do_formula_enrichment=opt_formulas,
+    density_router=opt_density,
+    validate_doclang=opt_val_doclang,
+    strict_xml=opt_strict_xml,
+    clean_memory_after_page=opt_clean_mem,
+    page_range=opt_page_range if opt_page_range.strip() else None,
+    max_pages=int(opt_max_pages) if opt_max_pages > 0 else None,
+    export_formats=opt_exports if opt_exports else ["md", "json"],
+)
+
 # ---------------------------------------------------------
 # Main Page Layout
 # ---------------------------------------------------------
@@ -163,17 +240,19 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_single, tab_compare, tab_batch, tab_doctor = st.tabs([
+tab_single, tab_compare, tab_batch, tab_doctor, tab_options_guide = st.tabs([
     "📄 Single Document",
     "⚖️ Model Comparison (500M vs 2B)",
     "📦 Batch Processing",
     "🩺 System Doctor & Benchmarks",
+    "📖 Options Reference Guide",
 ])
 
 processor = DocumentProcessor(
     default_model_id=selected_model_id,
     device=selected_device,
     output_base_dir="output",
+    default_options=active_app_options,
 )
 
 
@@ -181,7 +260,7 @@ processor = DocumentProcessor(
 # Tab 1: Single Document Conversion
 # ---------------------------------------------------------
 with tab_single:
-    st.subheader("Convert Document to Structured Markdown")
+    st.subheader("Convert Document to Structured Formats (Markdown, HTML, DCLX)")
 
     uploaded_file = st.file_uploader(
         "Upload document (PDF, PNG, JPG, WebP, TIFF, DOCX, PPTX)",
@@ -194,7 +273,6 @@ with tab_single:
         start_convert = st.button("🚀 Process Document", type="primary", use_container_width=True)
 
     if uploaded_file and start_convert:
-        # Save temp file
         with tempfile.NamedTemporaryFile(delete=False, suffix=Path(uploaded_file.name).suffix) as tmp:
             tmp.write(uploaded_file.getvalue())
             tmp_path = Path(tmp.name)
@@ -208,8 +286,7 @@ with tab_single:
 
         res = processor.convert_document(
             source_path=tmp_path,
-            model_id=selected_model_id,
-            device=selected_device,
+            options=active_app_options,
             progress_callback=update_progress,
         )
 
@@ -230,30 +307,89 @@ with tab_single:
             col4.metric("Device", res.device_used.upper())
 
             # Output views
-            view_tab_md, view_tab_raw, view_tab_meta = st.tabs(["Rendered Markdown", "Raw Markdown Code", "Metadata & Telemetry"])
+            view_tab_md, view_tab_html, view_tab_dclx, view_tab_raw, view_tab_val, view_tab_meta = st.tabs([
+                "Rendered Markdown",
+                "Rendered HTML",
+                "DocLang / DCLX Tokens",
+                "Raw Markdown",
+                "XML / Bounding Box Validation",
+                "Metadata & Telemetry",
+            ])
 
             with view_tab_md:
                 st.markdown(res.markdown_content)
 
+            with view_tab_html:
+                if res.html_content:
+                    st.components.v1.html(res.html_content, height=500, scrolling=True)
+                else:
+                    st.info("HTML output was not enabled in options.")
+
+            with view_tab_dclx:
+                if res.dclx_content:
+                    st.code(res.dclx_content, language="xml")
+                else:
+                    st.info("No raw DocLang/DCLX tags produced for this input.")
+
             with view_tab_raw:
                 st.code(res.markdown_content, language="markdown")
+
+            with view_tab_val:
+                if res.doclang_validation:
+                    is_val = res.doclang_validation.get("is_valid", False)
+                    if is_val:
+                        st.success("✓ All DocLang XML tags, coordinate boundaries [0, 1000], and bounding boxes are valid.")
+                    else:
+                        st.warning("DocLang validation found warnings:")
+                    st.json(res.doclang_validation)
+                else:
+                    st.info("DocLang validation was not executed.")
 
             with view_tab_meta:
                 st.json(res.to_dict())
 
-            # Download buttons
-            col_d1, col_d2 = st.columns(2)
+            # Download Section
+            st.markdown("### 📥 Multi-Format Downloads")
+            col_d1, col_d2, col_d3, col_d4 = st.columns(4)
+            stem_name = Path(uploaded_file.name).stem
+
             with col_d1:
                 st.download_button(
-                    "📥 Download Markdown (.md)",
+                    "📄 Markdown (.md)",
                     data=res.markdown_content,
-                    file_name=f"{Path(uploaded_file.name).stem}.md",
+                    file_name=f"{stem_name}.md",
                     mime="text/markdown",
                     use_container_width=True,
                 )
             with col_d2:
-                if res.saved_markdown_path:
-                    st.info(f"Artifacts saved locally to `{res.output_dir}`")
+                if res.html_content:
+                    st.download_button(
+                        "🌐 HTML (.html)",
+                        data=res.html_content,
+                        file_name=f"{stem_name}.html",
+                        mime="text/html",
+                        use_container_width=True,
+                    )
+            with col_d3:
+                if res.dclx_content:
+                    st.download_button(
+                        "🏷️ DCLX / DocTags (.dclx)",
+                        data=res.dclx_content,
+                        file_name=f"{stem_name}.dclx",
+                        mime="application/xml",
+                        use_container_width=True,
+                    )
+            with col_d4:
+                st.download_button(
+                    "📊 Metadata (.json)",
+                    data=json.dumps(res.to_dict(), indent=2),
+                    file_name=f"{stem_name}_metadata.json",
+                    mime="application/json",
+                    use_container_width=True,
+                )
+
+            if res.output_dir:
+                st.info(f"Artifacts saved locally to `{res.output_dir}`")
         else:
             st.error(f"Conversion failed: {res.error_message}")
 
@@ -291,6 +427,7 @@ with tab_compare:
             model_a_id="ibm-granite/granite-docling-v2-500m",
             model_b_id="ibm-granite/granite-docling-v2-2b",
             device=selected_device,
+            options=active_app_options,
             progress_callback=update_compare_progress,
         )
 
@@ -314,7 +451,7 @@ with tab_compare:
         col_left, col_right = st.columns(2)
         with col_left:
             st.markdown("### 🔹 Granite Docling V2 (500M)")
-            st.caption("High speed, compact footprint")
+            st.caption("High speed, compact footprint (~18.5 pages/s)")
             st.markdown(res_500m.markdown_content)
 
         with col_right:
@@ -382,8 +519,7 @@ with tab_batch:
 
         batch_results = processor.batch_convert(
             file_paths=batch_files_to_process,
-            model_id=selected_model_id,
-            device=selected_device,
+            options=active_app_options,
             progress_callback=update_batch,
         )
 
@@ -401,6 +537,7 @@ with tab_batch:
                 "Pages": r.num_pages,
                 "Time (s)": round(r.duration_seconds, 2),
                 "Output Folder": r.output_dir or "N/A",
+                "DocLang Valid": "✓" if r.doclang_validation and r.doclang_validation.get("is_valid") else "N/A",
                 "Error": r.error_message or "",
             })
         st.dataframe(table_data, use_container_width=True)
@@ -438,3 +575,56 @@ with tab_doctor:
                 st.write(f"**Estimated RAM/VRAM:** ~{m.estimated_ram_gb} GB (Min recommended: {m.recommended_min_ram_gb} GB)")
                 st.write(f"**Speed / Accuracy:** {m.speed_tier} / {m.accuracy_tier}")
                 st.info(m_eval.message)
+
+    st.divider()
+    st.subheader("🧪 Run Rule-Based Validation & Test Suite")
+    st.write("Execute automated regression and performance rules directly from the Studio.")
+
+    if st.button("▶ Run All 10 Test Suite Rules", type="secondary"):
+        with st.spinner("Running rule test suite..."):
+            rule_report = run_all_rules()
+            st.success(f"Execution Completed in {rule_report.total_duration_seconds:.2f}s | Success Rate: {rule_report.success_rate}%")
+            
+            rule_table = []
+            for r in rule_report.results:
+                rule_table.append({
+                    "Rule ID": r.rule_id,
+                    "Title": r.title,
+                    "Status": r.status.value.upper(),
+                    "Latency (s)": round(r.duration_seconds, 3),
+                    "RAM (MB)": round(r.memory_mb, 1),
+                    "Details": r.details,
+                })
+            st.dataframe(rule_table, use_container_width=True)
+
+
+# ---------------------------------------------------------
+# Tab 5: Complete Options Reference Guide
+# ---------------------------------------------------------
+with tab_options_guide:
+    st.subheader("📖 Complete Options & Configuration Reference Guide")
+    st.write(
+        "Explore all configurable parameters, data types, defaults, and CLI mappings "
+        "supported by the IBM Granite Docling V2 engine."
+    )
+
+    opt_rows = []
+    for opt in OPTIONS_REGISTRY:
+        opt_rows.append({
+            "Option Name": opt.name,
+            "CLI Flag": opt.cli_flag,
+            "Category": opt.category,
+            "Type": opt.data_type,
+            "Default": str(opt.default_value),
+            "Description": opt.description,
+            "Example": opt.example,
+        })
+    st.dataframe(opt_rows, use_container_width=True)
+
+    if st.button("📄 Export Standalone HTML Options Guide"):
+        html_out = generate_options_reference_html()
+        out_file = Path("Docs/OptionsReference.html")
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_file, "w", encoding="utf-8") as f:
+            f.write(html_out)
+        st.success(f"Saved complete HTML options manual to `{out_file}`")

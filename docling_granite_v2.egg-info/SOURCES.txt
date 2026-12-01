@@ -4,6 +4,7 @@ cli.py
 converter.py
 doclang_validator.py
 models.py
+options_config.py
 pyproject.toml
 system_info.py
 test_framework.py
@@ -18,5 +19,7 @@ tests/test_cli.py
 tests/test_converter.py
 tests/test_doclang_validator.py
 tests/test_models.py
+tests/test_options_config.py
 tests/test_rule_engine.py
 tests/test_system_info.py
+tests/test_test_framework.py

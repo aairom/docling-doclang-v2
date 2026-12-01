@@ -1,101 +1,98 @@
-# Quickstart Guide
+# Quickstart Guide — IBM Granite Docling V2 Studio
 
-This guide walks you through setting up and running the **IBM Granite Docling V2 Studio** application on your personal computer.
-
----
-
-## 1. System Requirements
-
-The application automatically adapts to available hardware:
-
-| Component | Minimum (CPU / 500M Model) | Recommended (Apple Silicon / NVIDIA GPU / 2B Model) |
-|---|---|---|
-| **CPU** | 4-core x86_64 / Apple Silicon | 8+ cores |
-| **System RAM** | 4 GB | 16 GB+ |
-| **GPU / Acceleration** | None (CPU mode) | Apple Silicon (M1/M2/M3/M4) or NVIDIA GPU with 8GB+ VRAM |
-| **Disk Space** | 3 GB for dependencies & model weights | 10 GB |
-| **Python** | 3.10, 3.11, 3.12, 3.13 | 3.11 or 3.12 |
+Get up and running with **IBM Granite Docling V2 Studio** on your local computer in under two minutes.
 
 ---
 
-## 2. Installation & Setup
+## 1. Prerequisites
 
-We recommend using `uv` for fast package resolution:
+- **Python**: Version 3.10+ (tested up to Python 3.13)
+- **uv** (recommended) or standard `pip`
+- **Supported OS**: macOS (Apple Silicon or Intel), Linux (Ubuntu, Debian, Fedora, RHEL), Windows 10/11 (WSL2 or Native)
+
+---
+
+## 2. Fast Setup with uv
 
 ```bash
 # Clone the repository
+git clone <repo-url>
 cd docling-doclang-v2
 
-# Create environment and install dependencies
+# Create virtual environment and install dependencies
 uv venv
 source .venv/bin/activate
 uv pip install -r requirements.txt
-
-# Or install via standard pip
-pip install -r requirements.txt
 ```
 
 ---
 
-## 3. Launching the Application
+## 3. Running the Studio Web App
 
-### Option A: Using Lifecycle Scripts (Recommended)
+Launch the interactive Streamlit Web Studio:
 
-Launch the web app detached in background:
 ```bash
 bash scripts/start.sh
 ```
-The script will output the local web URL (e.g. `http://localhost:8501`).
 
-To stop the server:
+Open your browser to:
+👉 **`http://localhost:8501`**
+
+### Available Features in the UI:
+- **Single Document Tab**: Drag-and-drop any PDF or image, configure scale and table/formula options, and download results in **Markdown (.md)**, **HTML (.html)**, **DCLX (.dclx)**, or **JSON**.
+- **Model Comparison Tab**: Run side-by-side inference comparing Granite Docling V2 (500M) vs (2B) on the same document with visual diffing.
+- **Batch Processing Tab**: Convert all documents in the project's `input/` folder in a single click with memory management.
+- **System Doctor Tab**: Live hardware health, VRAM inspection, and rule test suite runner.
+- **Options Guide Tab**: Interactive searchable catalog of all options and settings.
+
+To stop the web server gracefully:
 ```bash
 bash scripts/stop.sh
 ```
 
-### Option B: Direct Streamlit Launch
+---
+
+## 4. Running the CLI
+
+### Check Hardware Compatibility
 ```bash
-streamlit run app.py
+python cli.py doctor
 ```
 
-### Option C: Using the Command-Line Interface (CLI)
-
-1. **Check Hardware Compatibility**:
-   ```bash
-   python cli.py doctor
-   ```
-
-2. **Convert a Single Document**:
-   ```bash
-   python cli.py convert path/to/document.pdf --model 500m
-   ```
-
-3. **Compare 500M vs 2B Output**:
-   ```bash
-   python cli.py compare path/to/document.png
-   ```
-
-4. **Batch Convert Folder**:
-   ```bash
-   python cli.py batch input/ --model 500m
-   ```
-
----
-
-## 4. Output Storage
-
-Converted artifacts are automatically written to `output/` with timestamped folders:
+### Inspect All Options & CLI Flags
+```bash
+python cli.py options
 ```
-output/
-└── 20261201_120000_sample_report/
-    ├── sample_report.md          # Complete structured Markdown
-    ├── sample_report.doctags     # Intermediate DocTags markup (if available)
-    └── metadata.json             # Resource telemetry, latency & model metadata
+
+### Convert a Document with Custom Options
+```bash
+python cli.py convert input/sample.pdf \
+    --model ibm-granite/granite-docling-v2-500m \
+    --scale 2.0 \
+    --export md,html,dclx,json \
+    --tables \
+    --formulas
+```
+
+### Compare 500M vs 2B on the Command Line
+```bash
+python cli.py compare input/sample.pdf
+```
+
+### Batch Convert a Folder
+```bash
+python cli.py batch input/ --model 500m --scale 2.0
 ```
 
 ---
 
-## 5. Troubleshooting & FAQ
+## 5. Output Organization
 
-- **Out of Memory (OOM) Errors**: If running on a low-memory machine, select `ibm-granite/granite-docling-v2-500m` in the sidebar and ensure `DEVICE` is set to `cpu` or `mps`.
-- **First Run Latency**: The first conversion will download the Granite model weights from Hugging Face and cache them locally in `~/.cache/huggingface/`. Subsequent runs are instant.
-- **Port Conflict on macOS**: The app avoids port 5000 (reserved by AirDrop) and defaults to `8501`.
+All processed artifacts are saved to `output/YYYYmmdd_HHMMSS_<filename>/`:
+```
+output/20261201_083452_annual_report/
+├── annual_report.md        # Structured Markdown
+├── annual_report.html      # Styled HTML
+├── annual_report.dclx      # Raw DocLang / DocTags XML tokens
+└── metadata.json           # Telemetry & DocLang validation report
+```

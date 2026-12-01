@@ -84,6 +84,10 @@ class DocLangValidationResult:
 class DocLangValidator:
     """Parses and validates raw DocLang XML structures produced by Granite Docling models."""
 
+    def validate(self, raw_xml: str, expected_texts: Optional[List[str]] = None) -> DocLangValidationResult:
+        """Instance method alias to validate raw DocLang / XML content."""
+        return self.parse_and_validate(raw_xml, expected_texts)
+
     @staticmethod
     def parse_and_validate(raw_xml: str, expected_texts: Optional[List[str]] = None) -> DocLangValidationResult:
         """Validates raw DocLang / XML content against structure rules and coordinates."""
