@@ -1,6 +1,7 @@
 """Streamlit Web Application for Docling with IBM Granite Models.
 
 Features:
+- Robust session state preservation across all downloads, toggles, and interactions
 - Single document conversion with rich Markdown rendering, HTML, and DocTags/DCLX inspection
 - Side-by-side Granite Docling V2 (500M vs 2B) model comparison and diff
 - Batch document processing queue
@@ -16,7 +17,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import List
+from typing import Any, Dict, List, Optional
 
 import streamlit as st
 
@@ -31,7 +32,9 @@ from options_config import (
 from system_info import assess_model_compatibility, get_system_specs
 from test_framework import run_all_rules
 
-# Page configuration
+# ---------------------------------------------------------
+# Page Configuration
+# ---------------------------------------------------------
 st.set_page_config(
     page_title="IBM Granite Docling V2 Studio",
     page_icon="📄",
@@ -86,17 +89,48 @@ st.markdown(
         font-weight: 600;
         font-size: 0.85rem;
     }
-    .download-dropdown {
-        background-color: #e36209;
-        color: white;
-        padding: 8px 16px;
-        border-radius: 6px;
-        font-weight: bold;
+    .download-section {
+        background-color: #f4f7fb;
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-top: 1rem;
     }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+
+# ---------------------------------------------------------
+# Session State Initialization & Validation
+# ---------------------------------------------------------
+def init_session_state() -> None:
+    """Initializes and recovers all required session state variables."""
+    defaults: Dict[str, Any] = {
+        # Single Document State
+        "single_result": None,
+        "single_file_name": None,
+        "single_file_bytes": None,
+        "single_file_size": 0,
+        "last_downloaded_format": None,
+        # Compare Tab State
+        "compare_result_500m": None,
+        "compare_result_2b": None,
+        "compare_file_name": None,
+        # Batch Tab State
+        "batch_results": None,
+        # Test Suite State
+        "rule_report": None,
+        # History
+        "conversion_history": [],
+    }
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
+
+
+init_session_state()
 
 
 @st.cache_resource
@@ -120,6 +154,7 @@ with st.sidebar:
         options=list(model_options.keys()),
         format_func=lambda x: model_options[x],
         index=0,
+        key="cfg_model_id",
     )
 
     selected_model_spec = get_model_spec(selected_model_id)
@@ -139,6 +174,7 @@ with st.sidebar:
         options=device_options,
         index=0,
         help="Auto will choose the fastest available accelerator or automatically fall back to CPU if unsupported by model.",
+        key="cfg_device",
     )
 
     # Precision
@@ -147,6 +183,7 @@ with st.sidebar:
         options=["auto", "float32", "float16", "bfloat16"],
         index=0,
         help="float16/bfloat16 saves ~50% VRAM/RAM on compatible accelerators.",
+        key="cfg_dtype",
     )
 
     st.divider()
@@ -160,6 +197,7 @@ with st.sidebar:
             value=2.0,
             step=0.5,
             help="Higher scale improves OCR of small text, superscripts, and footnotes.",
+            key="cfg_scale",
         )
         opt_threads = st.number_input(
             "CPU Worker Threads",
@@ -167,21 +205,65 @@ with st.sidebar:
             max_value=32,
             value=min(4, specs.cpu_count_logical),
             step=1,
+            key="cfg_threads",
         )
-        opt_tables = st.checkbox("Extract Table Structure", value=True, help="Parse rows, cols, and cells")
-        opt_formulas = st.checkbox("Extract Math Formulas (LaTeX)", value=True, help="Convert formulas to LaTeX")
-        opt_density = st.checkbox("Density Patch Router", value=True, help="Granite dynamic token router for dense layouts")
-        opt_val_doclang = st.checkbox("Validate DocLang XML", value=True, help="Run XML syntax & coordinate checks")
-        opt_strict_xml = st.checkbox("Strict XML Enforcement", value=False, help="Fail conversion on XML errors")
-        opt_clean_mem = st.checkbox("Aggressive Memory Reclaim", value=True, help="Clear GPU/MPS caches after each page")
+        opt_tables = st.checkbox(
+            "Extract Table Structure",
+            value=True,
+            help="Parse rows, cols, and cells",
+            key="cfg_tables",
+        )
+        opt_formulas = st.checkbox(
+            "Extract Math Formulas (LaTeX)",
+            value=True,
+            help="Convert formulas to LaTeX",
+            key="cfg_formulas",
+        )
+        opt_density = st.checkbox(
+            "Density Patch Router",
+            value=True,
+            help="Granite dynamic token router for dense layouts",
+            key="cfg_density",
+        )
+        opt_val_doclang = st.checkbox(
+            "Validate DocLang XML",
+            value=True,
+            help="Run XML syntax & coordinate checks",
+            key="cfg_val_doclang",
+        )
+        opt_strict_xml = st.checkbox(
+            "Strict XML Enforcement",
+            value=False,
+            help="Fail conversion on XML errors",
+            key="cfg_strict_xml",
+        )
+        opt_clean_mem = st.checkbox(
+            "Aggressive Memory Reclaim",
+            value=True,
+            help="Clear GPU/MPS caches after each page",
+            key="cfg_clean_mem",
+        )
 
-        opt_page_range = st.text_input("Page Range (Optional)", value="", placeholder="e.g. 1-3,5,8-10")
-        opt_max_pages = st.number_input("Max Pages Limit", min_value=0, max_value=500, value=0, help="0 for all pages")
+        opt_page_range = st.text_input(
+            "Page Range (Optional)",
+            value="",
+            placeholder="e.g. 1-3,5,8-10",
+            key="cfg_page_range",
+        )
+        opt_max_pages = st.number_input(
+            "Max Pages Limit",
+            min_value=0,
+            max_value=500,
+            value=0,
+            help="0 for all pages",
+            key="cfg_max_pages",
+        )
 
         opt_exports = st.multiselect(
             "Output Formats to Generate",
             options=["md", "html", "dclx", "json"],
             default=["md", "html", "dclx", "json"],
+            key="cfg_exports",
         )
 
     st.divider()
@@ -197,7 +279,7 @@ with st.sidebar:
     elif getattr(specs, "has_xpu", False):
         st.success(f"**Intel XPU:** {specs.xpu_device_name or 'Active'}")
     elif getattr(specs, "has_mps", False):
-        st.success(f"**Apple Silicon:** MPS / Unified Memory (Auto Fallback)")
+        st.success("**Apple Silicon:** MPS / Unified Memory (Auto Fallback)")
     else:
         st.info("CPU Multi-Threading Active")
 
@@ -256,6 +338,11 @@ processor = DocumentProcessor(
 )
 
 
+def record_download(fmt: str) -> None:
+    """Callback to track downloads without resetting conversion context."""
+    st.session_state["last_downloaded_format"] = fmt
+
+
 # ---------------------------------------------------------
 # Tab 1: Single Document Conversion
 # ---------------------------------------------------------
@@ -268,10 +355,26 @@ with tab_single:
         key="single_uploader",
     )
 
-    col_btn, col_info = st.columns([1, 3])
+    # When a new file is uploaded, retain its bytes and metadata in session state
+    if uploaded_file is not None:
+        file_bytes = uploaded_file.getvalue()
+        if st.session_state.get("single_file_name") != uploaded_file.name:
+            st.session_state["single_file_name"] = uploaded_file.name
+            st.session_state["single_file_bytes"] = file_bytes
+            st.session_state["single_file_size"] = len(file_bytes)
+
+    col_btn, col_clear = st.columns([1, 5])
     with col_btn:
         start_convert = st.button("🚀 Process Document", type="primary", use_container_width=True)
+    with col_clear:
+        if st.session_state.get("single_result") is not None:
+            if st.button("🗑️ Clear Results", help="Reset conversion results and start fresh"):
+                st.session_state["single_result"] = None
+                st.session_state["single_file_name"] = None
+                st.session_state["single_file_bytes"] = None
+                st.rerun()
 
+    # Trigger conversion
     if uploaded_file and start_convert:
         with tempfile.NamedTemporaryFile(delete=False, suffix=Path(uploaded_file.name).suffix) as tmp:
             tmp.write(uploaded_file.getvalue())
@@ -296,15 +399,96 @@ with tab_single:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
 
+        # Store in session state for persistence across downloads & reruns
+        st.session_state["single_result"] = res
         if res.success:
-            st.success(f"✓ Converted '{uploaded_file.name}' in {res.duration_seconds:.2f}s using {res.model_name}")
+            st.session_state["conversion_history"].append({
+                "file_name": uploaded_file.name,
+                "model_name": res.model_name,
+                "duration": res.duration_seconds,
+                "pages": res.num_pages,
+                "timestamp": res.json_metadata.get("timestamp", ""),
+            })
+
+    # Render results from session state if available
+    saved_res: Optional[ConversionResult] = st.session_state.get("single_result")
+
+    if saved_res is not None:
+        file_display_name = st.session_state.get("single_file_name") or saved_res.file_name
+
+        if saved_res.success:
+            st.success(
+                f"✓ Document: `{file_display_name}` | Converted in {saved_res.duration_seconds:.2f}s "
+                f"using {saved_res.model_name} on {saved_res.device_used.upper()}"
+            )
 
             # Telemetry Metrics
             col1, col2, col3, col4 = st.columns(4)
-            col1.metric("Execution Time", f"{res.duration_seconds:.2f} s")
-            col2.metric("Pages Processed", res.num_pages)
-            col3.metric("RAM Used", f"{res.ram_usage_mb:.1f} MB")
-            col4.metric("Device", res.device_used.upper())
+            col1.metric("Execution Time", f"{saved_res.duration_seconds:.2f} s")
+            col2.metric("Pages Processed", saved_res.num_pages)
+            col3.metric("RAM Used", f"{saved_res.ram_usage_mb:.1f} MB")
+            col4.metric("Device", saved_res.device_used.upper())
+
+            # Persistent Download Section
+            st.markdown('<div class="download-section">', unsafe_allow_html=True)
+            st.markdown("### 📥 Multi-Format Downloads")
+            col_d1, col_d2, col_d3, col_d4 = st.columns(4)
+            stem_name = Path(file_display_name).stem
+
+            with col_d1:
+                st.download_button(
+                    "📄 Download Markdown (.md)",
+                    data=saved_res.markdown_content,
+                    file_name=f"{stem_name}.md",
+                    mime="text/markdown",
+                    use_container_width=True,
+                    key="dl_btn_md",
+                    on_click=record_download,
+                    args=("markdown",),
+                )
+            with col_d2:
+                if saved_res.html_content:
+                    st.download_button(
+                        "🌐 Download HTML (.html)",
+                        data=saved_res.html_content,
+                        file_name=f"{stem_name}.html",
+                        mime="text/html",
+                        use_container_width=True,
+                        key="dl_btn_html",
+                        on_click=record_download,
+                        args=("html",),
+                    )
+                else:
+                    st.info("HTML not enabled")
+            with col_d3:
+                if saved_res.dclx_content:
+                    st.download_button(
+                        "🏷️ Download DCLX (.dclx)",
+                        data=saved_res.dclx_content,
+                        file_name=f"{stem_name}.dclx",
+                        mime="application/xml",
+                        use_container_width=True,
+                        key="dl_btn_dclx",
+                        on_click=record_download,
+                        args=("dclx",),
+                    )
+                else:
+                    st.info("DCLX not generated")
+            with col_d4:
+                st.download_button(
+                    "📊 Download Metadata (.json)",
+                    data=json.dumps(saved_res.to_dict(), indent=2),
+                    file_name=f"{stem_name}_metadata.json",
+                    mime="application/json",
+                    use_container_width=True,
+                    key="dl_btn_json",
+                    on_click=record_download,
+                    args=("json",),
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+            if st.session_state.get("last_downloaded_format"):
+                st.caption(f"ℹ️ Last downloaded format: `{st.session_state['last_downloaded_format']}`")
 
             # Output views
             view_tab_md, view_tab_html, view_tab_dclx, view_tab_raw, view_tab_val, view_tab_meta = st.tabs([
@@ -317,81 +501,41 @@ with tab_single:
             ])
 
             with view_tab_md:
-                st.markdown(res.markdown_content)
+                st.markdown(saved_res.markdown_content)
 
             with view_tab_html:
-                if res.html_content:
-                    st.components.v1.html(res.html_content, height=500, scrolling=True)
+                if saved_res.html_content:
+                    st.components.v1.html(saved_res.html_content, height=500, scrolling=True)
                 else:
                     st.info("HTML output was not enabled in options.")
 
             with view_tab_dclx:
-                if res.dclx_content:
-                    st.code(res.dclx_content, language="xml")
+                if saved_res.dclx_content:
+                    st.code(saved_res.dclx_content, language="xml")
                 else:
                     st.info("No raw DocLang/DCLX tags produced for this input.")
 
             with view_tab_raw:
-                st.code(res.markdown_content, language="markdown")
+                st.code(saved_res.markdown_content, language="markdown")
 
             with view_tab_val:
-                if res.doclang_validation:
-                    is_val = res.doclang_validation.get("is_valid", False)
+                if saved_res.doclang_validation:
+                    is_val = saved_res.doclang_validation.get("is_valid_xml", False)
                     if is_val:
                         st.success("✓ All DocLang XML tags, coordinate boundaries [0, 1000], and bounding boxes are valid.")
                     else:
                         st.warning("DocLang validation found warnings:")
-                    st.json(res.doclang_validation)
+                    st.json(saved_res.doclang_validation)
                 else:
                     st.info("DocLang validation was not executed.")
 
             with view_tab_meta:
-                st.json(res.to_dict())
+                st.json(saved_res.to_dict())
 
-            # Download Section
-            st.markdown("### 📥 Multi-Format Downloads")
-            col_d1, col_d2, col_d3, col_d4 = st.columns(4)
-            stem_name = Path(uploaded_file.name).stem
-
-            with col_d1:
-                st.download_button(
-                    "📄 Markdown (.md)",
-                    data=res.markdown_content,
-                    file_name=f"{stem_name}.md",
-                    mime="text/markdown",
-                    use_container_width=True,
-                )
-            with col_d2:
-                if res.html_content:
-                    st.download_button(
-                        "🌐 HTML (.html)",
-                        data=res.html_content,
-                        file_name=f"{stem_name}.html",
-                        mime="text/html",
-                        use_container_width=True,
-                    )
-            with col_d3:
-                if res.dclx_content:
-                    st.download_button(
-                        "🏷️ DCLX / DocTags (.dclx)",
-                        data=res.dclx_content,
-                        file_name=f"{stem_name}.dclx",
-                        mime="application/xml",
-                        use_container_width=True,
-                    )
-            with col_d4:
-                st.download_button(
-                    "📊 Metadata (.json)",
-                    data=json.dumps(res.to_dict(), indent=2),
-                    file_name=f"{stem_name}_metadata.json",
-                    mime="application/json",
-                    use_container_width=True,
-                )
-
-            if res.output_dir:
-                st.info(f"Artifacts saved locally to `{res.output_dir}`")
+            if saved_res.output_dir:
+                st.info(f"Artifacts saved locally to `{saved_res.output_dir}`")
         else:
-            st.error(f"Conversion failed: {res.error_message}")
+            st.error(f"Conversion failed: {saved_res.error_message}")
 
 
 # ---------------------------------------------------------
@@ -410,7 +554,18 @@ with tab_compare:
         key="compare_uploader",
     )
 
-    if compare_file and st.button("⚡ Run Comparative Analysis", type="primary"):
+    col_cmp_btn, col_cmp_clear = st.columns([1, 5])
+    with col_cmp_btn:
+        start_compare = st.button("⚡ Run Comparative Analysis", type="primary")
+    with col_cmp_clear:
+        if st.session_state.get("compare_result_500m") is not None:
+            if st.button("🗑️ Clear Comparison", help="Reset comparison state"):
+                st.session_state["compare_result_500m"] = None
+                st.session_state["compare_result_2b"] = None
+                st.session_state["compare_file_name"] = None
+                st.rerun()
+
+    if compare_file and start_compare:
         with tempfile.NamedTemporaryFile(delete=False, suffix=Path(compare_file.name).suffix) as tmp:
             tmp.write(compare_file.getvalue())
             tmp_path = Path(tmp.name)
@@ -435,34 +590,47 @@ with tab_compare:
         status_text.empty()
         tmp_path.unlink(missing_ok=True)
 
+        st.session_state["compare_result_500m"] = res_500m
+        st.session_state["compare_result_2b"] = res_2b
+        st.session_state["compare_file_name"] = compare_file.name
+
+    # Display comparison from session state
+    saved_500m: Optional[ConversionResult] = st.session_state.get("compare_result_500m")
+    saved_2b: Optional[ConversionResult] = st.session_state.get("compare_result_2b")
+
+    if saved_500m and saved_2b:
         st.subheader("📊 Performance & Resource Comparison")
         col_m1, col_m2, col_m3 = st.columns(3)
 
         speedup = (
-            round((res_2b.duration_seconds / res_500m.duration_seconds), 2)
-            if res_500m.duration_seconds > 0
+            round((saved_2b.duration_seconds / saved_500m.duration_seconds), 2)
+            if saved_500m.duration_seconds > 0
             else 1.0
         )
-        col_m1.metric("500M Duration", f"{res_500m.duration_seconds:.2f} s")
-        col_m2.metric("2B Duration", f"{res_2b.duration_seconds:.2f} s", delta=f"{speedup}x speed diff" if speedup != 1.0 else None)
-        col_m3.metric("RAM Delta (500M vs 2B)", f"{res_500m.ram_usage_mb:.0f} MB / {res_2b.ram_usage_mb:.0f} MB")
+        col_m1.metric("500M Duration", f"{saved_500m.duration_seconds:.2f} s")
+        col_m2.metric(
+            "2B Duration",
+            f"{saved_2b.duration_seconds:.2f} s",
+            delta=f"{speedup}x speed diff" if speedup != 1.0 else None,
+        )
+        col_m3.metric("RAM Delta (500M vs 2B)", f"{saved_500m.ram_usage_mb:.0f} MB / {saved_2b.ram_usage_mb:.0f} MB")
 
         # Side by side visual inspection
         col_left, col_right = st.columns(2)
         with col_left:
             st.markdown("### 🔹 Granite Docling V2 (500M)")
             st.caption("High speed, compact footprint (~18.5 pages/s)")
-            st.markdown(res_500m.markdown_content)
+            st.markdown(saved_500m.markdown_content)
 
         with col_right:
             st.markdown("### 🔸 Granite Docling V2 (2B)")
             st.caption("Maximum accuracy, rich formula & table resolution")
-            st.markdown(res_2b.markdown_content)
+            st.markdown(saved_2b.markdown_content)
 
         # Diff View
-        with st.expander("🔍 Show Textual Diff"):
-            lines_a = res_500m.markdown_content.splitlines(keepends=True)
-            lines_b = res_2b.markdown_content.splitlines(keepends=True)
+        with st.expander("🔍 Show Textual Diff", expanded=True):
+            lines_a = saved_500m.markdown_content.splitlines(keepends=True)
+            lines_b = saved_2b.markdown_content.splitlines(keepends=True)
             diff = difflib.unified_diff(lines_a, lines_b, fromfile="500M", tofile="2B")
             diff_text = "".join(diff)
             if diff_text:
@@ -526,18 +694,21 @@ with tab_batch:
         progress_bar.progress(100)
         status_text.empty()
 
+        st.session_state["batch_results"] = batch_results
         st.success(f"✓ Completed batch conversion for {len(batch_results)} files!")
 
-        # Summary table
+    saved_batch: Optional[List[ConversionResult]] = st.session_state.get("batch_results")
+    if saved_batch:
+        st.subheader("📋 Batch Results Summary")
         table_data = []
-        for r in batch_results:
+        for r in saved_batch:
             table_data.append({
                 "File Name": r.file_name,
                 "Status": "Success" if r.success else "Failed",
                 "Pages": r.num_pages,
                 "Time (s)": round(r.duration_seconds, 2),
                 "Output Folder": r.output_dir or "N/A",
-                "DocLang Valid": "✓" if r.doclang_validation and r.doclang_validation.get("is_valid") else "N/A",
+                "DocLang Valid": "✓" if r.doclang_validation and r.doclang_validation.get("is_valid_xml") else "N/A",
                 "Error": r.error_message or "",
             })
         st.dataframe(table_data, use_container_width=True)
@@ -583,19 +754,25 @@ with tab_doctor:
     if st.button("▶ Run All 10 Test Suite Rules", type="secondary"):
         with st.spinner("Running rule test suite..."):
             rule_report = run_all_rules()
-            st.success(f"Execution Completed in {rule_report.total_duration_seconds:.2f}s | Success Rate: {rule_report.success_rate}%")
-            
-            rule_table = []
-            for r in rule_report.results:
-                rule_table.append({
-                    "Rule ID": r.rule_id,
-                    "Title": r.title,
-                    "Status": r.status.value.upper(),
-                    "Latency (s)": round(r.duration_seconds, 3),
-                    "RAM (MB)": round(r.memory_mb, 1),
-                    "Details": r.details,
-                })
-            st.dataframe(rule_table, use_container_width=True)
+            st.session_state["rule_report"] = rule_report
+
+    saved_rule_report = st.session_state.get("rule_report")
+    if saved_rule_report:
+        st.success(
+            f"Execution Completed in {saved_rule_report.total_duration_seconds:.2f}s | "
+            f"Success Rate: {saved_rule_report.success_rate}%"
+        )
+        rule_table = []
+        for r in saved_rule_report.results:
+            rule_table.append({
+                "Rule ID": r.rule_id,
+                "Title": r.title,
+                "Status": r.status.value.upper(),
+                "Latency (s)": round(r.duration_seconds, 3),
+                "RAM (MB)": round(r.memory_mb, 1),
+                "Details": r.details,
+            })
+        st.dataframe(rule_table, use_container_width=True)
 
 
 # ---------------------------------------------------------
