@@ -1,0 +1,2 @@
+[console_scripts]
+docling-granite = cli:main
